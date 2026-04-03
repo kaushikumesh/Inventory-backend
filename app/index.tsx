@@ -4,15 +4,15 @@ import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
 import {
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from "react-native";
 import { API_ENDPOINTS } from "../config/api";
 
@@ -71,7 +71,7 @@ export default function LoginScreen() {
       console.log("=== LOGIN DEBUG ===");
       console.log("1. API URL:", apiUrl);
       console.log("2. Email:", email);
-      console.log("3. Password:", password);
+      console.log("3. Password length:", password.length);
 
       const res = await fetch(apiUrl, {
         method: "POST",
@@ -82,41 +82,83 @@ export default function LoginScreen() {
       });
 
       console.log("4. Response status:", res.status);
+      console.log("5. Response ok:", res.ok);
       
       const data = await res.json();
-      console.log("5. Response data:", data);
+      console.log("6. Response data:", JSON.stringify(data, null, 2));
       
       // Check if response is not ok (4xx, 5xx errors)
       if (!res.ok) {
-        console.log("6. Response not OK");
+        console.log("7. Response NOT OK - Status:", res.status);
+        
+        let errorTitle = "";
+        let errorMessage = "";
         
         // Handle specific error codes
         if (res.status === 401) {
-          Alert.alert("❌ Login Failed", "Invalid email or password");
+          console.log("8. Showing 401 error alert");
+          errorTitle = "❌ Login Failed";
+          errorMessage = "Invalid email or password.\n\nPlease check your credentials and try again.";
         } else if (res.status === 404) {
-          Alert.alert("❌ User Not Found", "No account exists with this email");
+          console.log("8. Showing 404 error alert");
+          errorTitle = "❌ User Not Found";
+          errorMessage = "No account exists with this email.\n\nPlease check your email address.";
+        } else if (res.status === 400) {
+          console.log("8. Showing 400 error alert");
+          errorTitle = "❌ Invalid Request";
+          errorMessage = "Please enter valid email and password.";
         } else {
-          Alert.alert("❌ Server Error", `Status: ${res.status}\nPlease try again later`);
+          console.log("8. Showing server error alert");
+          errorTitle = "❌ Server Error";
+          errorMessage = `Status: ${res.status}\n\nPlease try again later or contact support.`;
+        }
+        
+        // Show alert based on platform
+        if (Platform.OS === 'web') {
+          window.alert(`${errorTitle}\n\n${errorMessage}`);
+        } else {
+          Alert.alert(errorTitle, errorMessage);
         }
         return;
       }
 
       // Check if backend returned success: false (even with 200 status)
       if (!data.success) {
-        console.log("7. Backend returned success=false");
-        Alert.alert("❌ Login Failed", data.message || "Invalid email or password");
+        console.log("9. Backend returned success=false");
+        console.log("10. Error message:", data.message);
+        const errorMessage = data.message || "Invalid email or password";
+        
+        // Show alert based on platform
+        if (Platform.OS === 'web') {
+          window.alert(`❌ Login Failed\n\n${errorMessage}\n\nPlease check your credentials and try again.`);
+        } else {
+          Alert.alert(
+            "❌ Login Failed", 
+            `${errorMessage}\n\nPlease check your credentials and try again.`
+          );
+        }
         return;
       }
 
       // Success case
-      console.log("8. Login successful");
+      console.log("11. Login successful");
+      console.log("12. User role:", data.role);
+      
       if (data.role === "ADMIN") {
-        console.log("Navigating to Admin Dashboard");
-        Alert.alert("✅ Success", "Welcome Admin!");
+        console.log("13. Navigating to Admin Dashboard");
+        if (Platform.OS === 'web') {
+          window.alert("✅ Success\n\nWelcome Admin!");
+        } else {
+          Alert.alert("✅ Success", "Welcome Admin!");
+        }
         router.push("/admin-dashboard");
       } else {
-        console.log("Navigating to Assign Page directly");
-        Alert.alert("✅ Success", `Welcome ${data.name}!`);
+        console.log("13. Navigating to Assign Page");
+        if (Platform.OS === 'web') {
+          window.alert(`✅ Success\n\nWelcome ${data.name}!`);
+        } else {
+          Alert.alert("✅ Success", `Welcome ${data.name}!`);
+        }
         
         // Use the actual user ID from database
         const actualUserId = data.user_id || data.id || 1;
@@ -133,19 +175,23 @@ export default function LoginScreen() {
         });
       }
     } catch (err: any) {
-      console.error("=== LOGIN ERROR ===");
+      console.error("=== LOGIN ERROR (CATCH BLOCK) ===");
       console.error("Error:", err);
       console.error("Error message:", err.message);
+      console.error("Error stack:", err.stack);
       
-      Alert.alert(
-        "Connection Error", 
-        `Cannot connect to server!\n\n` +
+      const errorMsg = `Cannot connect to server!\n\n` +
         `Error: ${err.message}\n\n` +
         `Please check:\n` +
         `• Backend server is running\n` +
         `• Network connection is active\n` +
-        `• API URL is correct`
-      );
+        `• API URL is correct: ${API_ENDPOINTS.LOGIN}`;
+      
+      if (Platform.OS === 'web') {
+        window.alert(`❌ Connection Error\n\n${errorMsg}`);
+      } else {
+        Alert.alert("❌ Connection Error", errorMsg);
+      }
     }
   };
 
@@ -153,11 +199,16 @@ export default function LoginScreen() {
     <View style={styles.container}>
       <StatusBar style="light" />
       <LinearGradient
-        colors={["#667eea", "#764ba2", "#f093fb"]}
+        colors={["#1a3a0f", "#2d5016", "#4a7c2c", "#6ba83d"]}
         style={styles.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
+        {/* Decorative Background Elements */}
+        <View style={styles.decorativeCircle1} />
+        <View style={styles.decorativeCircle2} />
+        <View style={styles.decorativeCircle3} />
+        
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.keyboardView}
@@ -166,23 +217,43 @@ export default function LoginScreen() {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.logoContainer}>
+            {/* Floating Header */}
+            <View style={styles.floatingHeader}>
               <View style={styles.logoCircle}>
-                <Ionicons name="flash" size={50} color="#fff" />
+                <Ionicons name="leaf" size={50} color="#6ba83d" />
               </View>
-              <Text style={styles.title}>Incite Gravity</Text>
-              <Text style={styles.subtitle}>
-                Artificial Intelligence Driving Results
-              </Text>
+              <Text style={styles.brandName}>Herbal Fresh</Text>
+              <Text style={styles.tagline}>🌿 Pure Natural Care 🌿</Text>
             </View>
 
-            <View style={styles.formContainer}>
-              <View style={styles.loginHeader}>
+            {/* Floating Login Card */}
+            <View style={styles.floatingCard}>
+              {/* Card Header */}
+              <View style={styles.cardHeader}>
+                <View style={styles.headerDecoration} />
                 <Text style={styles.loginTitle}>Welcome Back</Text>
-                <Text style={styles.loginSubtitle}>Sign in to your account</Text>
+                <Text style={styles.loginSubtitle}>Sign in to continue</Text>
               </View>
 
+              {/* Trust Badges */}
+              <View style={styles.badgesRow}>
+                <View style={styles.minibadge}>
+                  <Ionicons name="checkmark-circle" size={14} color="#6ba83d" />
+                  <Text style={styles.miniBadgeText}>Natural</Text>
+                </View>
+                <View style={styles.minibage}>
+                  <Ionicons name="leaf-outline" size={14} color="#6ba83d" />
+                  <Text style={styles.miniBadgeText}>Organic</Text>
+                </View>
+                <View style={styles.minibage}>
+                  <Ionicons name="shield-checkmark" size={14} color="#6ba83d" />
+                  <Text style={styles.miniBadgeText}>Safe</Text>
+                </View>
+              </View>
+
+              {/* Input Fields */}
               <View style={styles.inputWrapper}>
+                <Text style={styles.inputLabel}>Email Address</Text>
                 <View style={[
                   styles.inputContainer,
                   emailError && styles.inputError
@@ -190,11 +261,11 @@ export default function LoginScreen() {
                   <Ionicons
                     name="mail-outline"
                     size={20}
-                    color={emailError ? "#dc3545" : "#667eea"}
+                    color={emailError ? "#dc3545" : "#6ba83d"}
                     style={styles.inputIcon}
                   />
                   <TextInput
-                    placeholder="Email Address"
+                    placeholder="Enter your email"
                     placeholderTextColor="#999"
                     style={styles.input}
                     value={email}
@@ -213,6 +284,7 @@ export default function LoginScreen() {
               </View>
 
               <View style={styles.inputWrapper}>
+                <Text style={styles.inputLabel}>Password</Text>
                 <View style={[
                   styles.inputContainer,
                   passwordError && styles.inputError
@@ -220,11 +292,11 @@ export default function LoginScreen() {
                   <Ionicons
                     name="lock-closed-outline"
                     size={20}
-                    color={passwordError ? "#dc3545" : "#667eea"}
+                    color={passwordError ? "#dc3545" : "#6ba83d"}
                     style={styles.inputIcon}
                   />
                   <TextInput
-                    placeholder="Password"
+                    placeholder="Enter your password"
                     placeholderTextColor="#999"
                     secureTextEntry={!showPassword}
                     style={styles.input}
@@ -251,38 +323,43 @@ export default function LoginScreen() {
                 ) : null}
               </View>
 
+              {/* Login Button */}
               <TouchableOpacity
                 style={styles.primaryButton}
                 onPress={handleLogin}
               >
                 <LinearGradient
-                  colors={["#667eea", "#764ba2"]}
+                  colors={["#4a7c2c", "#6ba83d", "#7ec850"]}
                   style={styles.buttonGradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                 >
-                  <Text style={styles.primaryButtonText}>Login</Text>
+                  <Ionicons name="log-in-outline" size={22} color="#fff" style={{ marginRight: 8 }} />
+                  <Text style={styles.primaryButtonText}>Sign In</Text>
                 </LinearGradient>
               </TouchableOpacity>
 
-              <View style={styles.divider}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <View style={styles.socialContainer}>
-                <TouchableOpacity style={styles.socialButton}>
-                  <Ionicons name="logo-google" size={24} color="#DB4437" />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.socialButton}>
-                  <Ionicons name="logo-apple" size={24} color="#000" />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.socialButton}>
-                  <Ionicons name="logo-facebook" size={24} color="#4267B2" />
-                </TouchableOpacity>
+              {/* Features */}
+              <View style={styles.featuresGrid}>
+                <View style={styles.featureBox}>
+                  <Ionicons name="leaf" size={24} color="#6ba83d" />
+                  <Text style={styles.featureLabel}>100% Natural</Text>
+                </View>
+                <View style={styles.featureBox}>
+                  <Ionicons name="water" size={24} color="#6ba83d" />
+                  <Text style={styles.featureLabel}>Chemical Free</Text>
+                </View>
+                <View style={styles.featureBox}>
+                  <Ionicons name="heart" size={24} color="#6ba83d" />
+                  <Text style={styles.featureLabel}>Clinically Tested</Text>
+                </View>
               </View>
             </View>
+
+            {/* Bottom Text */}
+            <Text style={styles.bottomText}>
+              Trusted by thousands for natural oral care
+            </Text>
           </ScrollView>
         </KeyboardAvoidingView>
       </LinearGradient>
@@ -296,6 +373,35 @@ const styles = StyleSheet.create({
   },
   gradient: {
     flex: 1,
+    position: "relative",
+  },
+  // Decorative Background Circles
+  decorativeCircle1: {
+    position: "absolute",
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: "rgba(107, 168, 61, 0.1)",
+    top: -100,
+    right: -100,
+  },
+  decorativeCircle2: {
+    position: "absolute",
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: "rgba(107, 168, 61, 0.08)",
+    bottom: 100,
+    left: -50,
+  },
+  decorativeCircle3: {
+    position: "absolute",
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    top: "40%",
+    right: 20,
   },
   keyboardView: {
     flex: 1,
@@ -304,67 +410,134 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     padding: 20,
+    paddingVertical: 30,
   },
-  logoContainer: {
+  // Floating Header
+  floatingHeader: {
     alignItems: "center",
-    marginBottom: 40,
+    marginBottom: 25,
   },
   logoCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "#fff",
     justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+    borderWidth: 3,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  brandName: {
+    fontSize: 34,
+    fontWeight: "bold",
+    color: "#fff",
+    marginBottom: 4,
+    textShadowColor: "rgba(0, 0, 0, 0.4)",
+    textShadowOffset: { width: 2, height: 2 },
+    textShadowRadius: 6,
+    letterSpacing: 1,
+  },
+  tagline: {
+    fontSize: 14,
+    color: "#fff",
+    textAlign: "center",
+    fontWeight: "500",
+    opacity: 0.95,
+  },
+  // Floating Card
+  floatingCard: {
+    backgroundColor: "#fff",
+    borderRadius: 28,
+    padding: 28,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 15 },
+    shadowOpacity: 0.35,
+    shadowRadius: 25,
+    elevation: 15,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.8)",
+  },
+  cardHeader: {
     alignItems: "center",
     marginBottom: 20,
   },
-  title: {
-    fontSize: 32,
-    fontWeight: "bold",
-    color: "#fff",
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: "rgba(255, 255, 255, 0.9)",
-    textAlign: "center",
-  },
-  formContainer: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  loginHeader: {
-    alignItems: "center",
-    marginBottom: 32,
+  headerDecoration: {
+    width: 50,
+    height: 4,
+    backgroundColor: "#6ba83d",
+    borderRadius: 2,
+    marginBottom: 16,
   },
   loginTitle: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
+    color: "#2d5016",
+    marginBottom: 6,
   },
   loginSubtitle: {
-    fontSize: 16,
+    fontSize: 14,
     color: "#666",
     textAlign: "center",
   },
+  // Mini Badges Row
+  badgesRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    marginBottom: 24,
+  },
+  minibadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#f1f8f4",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#e8f5e9",
+  },
+  minibage: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#f1f8f4",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#e8f5e9",
+  },
+  miniBadgeText: {
+    fontSize: 11,
+    color: "#2d5016",
+    fontWeight: "600",
+  },
+  // Input Fields
   inputWrapper: {
-    marginBottom: 16,
+    marginBottom: 18,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#2d5016",
+    marginBottom: 8,
+    marginLeft: 4,
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f8f8f8",
-    borderRadius: 12,
+    backgroundColor: "#f8faf9",
+    borderRadius: 14,
     paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: "#f0f0f0",
+    borderWidth: 2,
+    borderColor: "#e8f5e9",
   },
   inputError: {
     borderColor: "#dc3545",
@@ -381,56 +554,70 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    paddingVertical: 16,
-    fontSize: 16,
+    paddingVertical: 15,
+    fontSize: 15,
     color: "#333",
   },
   eyeIcon: {
     padding: 8,
   },
+  // Button
   primaryButton: {
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: "hidden",
-    marginBottom: 20,
+    marginTop: 8,
+    marginBottom: 24,
+    shadowColor: "#4a7c2c",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
   },
   buttonGradient: {
-    paddingVertical: 16,
+    paddingVertical: 17,
     alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
   },
   primaryButtonText: {
     color: "#fff",
     fontSize: 18,
     fontWeight: "bold",
+    letterSpacing: 0.5,
   },
-  divider: {
+  // Features Grid
+  featuresGrid: {
     flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 20,
+    justifyContent: "space-between",
+    gap: 10,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: "#e8f5e9",
   },
-  dividerLine: {
+  featureBox: {
     flex: 1,
-    height: 1,
-    backgroundColor: "#e0e0e0",
-  },
-  dividerText: {
-    marginHorizontal: 16,
-    color: "#999",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  socialContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 16,
-  },
-  socialButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#f8f8f8",
-    justifyContent: "center",
     alignItems: "center",
+    backgroundColor: "#f8faf9",
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#f0f0f0",
+    borderColor: "#e8f5e9",
+  },
+  featureLabel: {
+    fontSize: 10,
+    color: "#2d5016",
+    fontWeight: "600",
+    marginTop: 6,
+    textAlign: "center",
+  },
+  // Bottom Text
+  bottomText: {
+    textAlign: "center",
+    color: "#fff",
+    fontSize: 13,
+    marginTop: 20,
+    opacity: 0.9,
+    fontWeight: "500",
   },
 });

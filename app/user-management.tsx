@@ -129,50 +129,109 @@ export default function UserManagement() {
 
   const handleAssignLocation = async () => {
     if (!selectedUser || !selectedLocationForUser) {
-      Alert.alert("Error", "Please select both user and location");
+      const errorMsg = "Please select both user and location";
+      if (Platform.OS === 'web') {
+        window.alert(`❌ Error\n\n${errorMsg}`);
+      } else {
+        Alert.alert("❌ Error", errorMsg);
+      }
       return;
     }
 
     setAssigningLocation(true);
     try {
+      console.log("=== ASSIGN LOCATION DEBUG ===");
+      console.log("User ID:", selectedUser.id);
+      console.log("User Name:", selectedUser.name);
+      console.log("Location ID:", selectedLocationForUser);
+      console.log("API URL:", `${API_ENDPOINTS.GET_USERS}/${selectedUser.id}/location`);
+      
+      const requestBody = {
+        location_id: selectedLocationForUser,
+        admin_id: 1,
+      };
+      console.log("Request body:", JSON.stringify(requestBody, null, 2));
+
       const response = await fetch(
         `${API_ENDPOINTS.GET_USERS}/${selectedUser.id}/location`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            location_id: selectedLocationForUser,
-            admin_id: 1,
-          }),
+          body: JSON.stringify(requestBody),
         }
       );
 
+      console.log("Response status:", response.status);
+      console.log("Response ok:", response.ok);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.log("Response error:", errorText);
+        
+        const errorMsg = `Failed to assign location: ${errorText}`;
+        if (Platform.OS === 'web') {
+          window.alert(`❌ Error\n\n${errorMsg}`);
+        } else {
+          Alert.alert("❌ Error", errorMsg);
+        }
+        return;
+      }
+
       const data = await response.json();
+      console.log("Response data:", JSON.stringify(data, null, 2));
       
       if (data.success) {
         const locationName = data.location?.location_name || "Location";
-        Alert.alert(
-          "✅ Done",
-          `Location "${locationName}" assigned to ${data.user.name}`,
-          [
-            {
-              text: "OK",
-              onPress: async () => {
-                setShowLocationModal(false);
-                setSelectedUser(null);
-                setSelectedLocationForUser(null);
-                // Refresh locations first, then users to ensure location names display
-                await fetchLocations();
-                await fetchUsers();
+        const successMsg = `Location "${locationName}" assigned to ${data.user.name}`;
+        console.log("✅ Success:", successMsg);
+        
+        if (Platform.OS === 'web') {
+          window.alert(`✅ Done\n\n${successMsg}`);
+          setShowLocationModal(false);
+          setSelectedUser(null);
+          setSelectedLocationForUser(null);
+          // Refresh locations first, then users to ensure location names display
+          await fetchLocations();
+          await fetchUsers();
+        } else {
+          Alert.alert(
+            "✅ Done",
+            successMsg,
+            [
+              {
+                text: "OK",
+                onPress: async () => {
+                  setShowLocationModal(false);
+                  setSelectedUser(null);
+                  setSelectedLocationForUser(null);
+                  // Refresh locations first, then users to ensure location names display
+                  await fetchLocations();
+                  await fetchUsers();
+                },
               },
-            },
-          ]
-        );
+            ]
+          );
+        }
       } else {
-        Alert.alert("Error", data.message || "Failed to assign location");
+        console.log("❌ Backend returned success=false");
+        const errorMsg = data.message || "Failed to assign location";
+        if (Platform.OS === 'web') {
+          window.alert(`❌ Error\n\n${errorMsg}`);
+        } else {
+          Alert.alert("❌ Error", errorMsg);
+        }
       }
-    } catch (error) {
-      Alert.alert("Error", "Network error");
+    } catch (error: any) {
+      console.error("=== ASSIGN LOCATION ERROR ===");
+      console.error("Error:", error);
+      console.error("Error message:", error.message);
+      
+      const errorMsg = `Network error: ${error.message}`;
+      if (Platform.OS === 'web') {
+        window.alert(`❌ Network Error\n\n${errorMsg}`);
+      } else {
+        Alert.alert("❌ Network Error", errorMsg);
+      }
     } finally {
       setAssigningLocation(false);
     }
@@ -240,14 +299,22 @@ export default function UserManagement() {
   };
 
   const handleDeleteUser = (user: User) => {
-    Alert.alert(
-      "Delete User",
-      `Are you sure you want to delete ${user.name}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => confirmDeleteUser(user.id) }
-      ]
-    );
+    const confirmMessage = `Are you sure you want to delete ${user.name}?`;
+    
+    if (Platform.OS === 'web') {
+      if (window.confirm(confirmMessage)) {
+        confirmDeleteUser(user.id);
+      }
+    } else {
+      Alert.alert(
+        "Delete User",
+        confirmMessage,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Delete", style: "destructive", onPress: () => confirmDeleteUser(user.id) }
+        ]
+      );
+    }
   };
 
   const confirmDeleteUser = async (userId: number) => {
@@ -255,48 +322,33 @@ export default function UserManagement() {
       console.log("=== DELETE USER DEBUG ===");
       console.log("User ID:", userId);
       console.log("Platform:", Platform.OS);
+      console.log("DELETE URL:", `${API_ENDPOINTS.DELETE_USER}/${userId}`);
+      console.log("POST URL:", `${API_ENDPOINTS.DELETE_USER_POST}/${userId}`);
       
       let response;
       
-      // Check if we're on web - use POST method directly
-      if (Platform.OS === 'web') {
-        console.log("Web platform detected - using POST method");
-        response = await fetch(`${API_ENDPOINTS.DELETE_USER_POST}/${userId}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        console.log("POST Response status:", response.status);
-      } else {
-        // For mobile (Android/iOS) - try DELETE first, then POST
-        console.log("Mobile platform - trying DELETE method first");
-        response = await fetch(`${API_ENDPOINTS.DELETE_USER}/${userId}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-        
-        console.log("DELETE Response status:", response.status);
-        
-        // If DELETE fails on mobile, try POST
-        if (!response.ok) {
-          console.log("DELETE failed on mobile, trying POST method...");
-          response = await fetch(`${API_ENDPOINTS.DELETE_USER_POST}/${userId}`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-          });
-          console.log("POST Response status:", response.status);
+      // Always use POST method for both web and mobile
+      console.log("Using POST method for delete");
+      response = await fetch(`${API_ENDPOINTS.DELETE_USER_POST}/${userId}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
         }
-      }
+      });
+      
+      console.log("Response status:", response.status);
+      console.log("Response ok:", response.ok);
 
       if (!response.ok) {
         const errorText = await response.text();
         console.log("Request failed. Error:", errorText);
-        Alert.alert("Error", `Delete failed: ${errorText}`);
+        
+        const errorMsg = `Delete failed: ${errorText || 'Unknown error'}`;
+        if (Platform.OS === 'web') {
+          window.alert(`❌ Error\n\n${errorMsg}`);
+        } else {
+          Alert.alert("❌ Error", errorMsg);
+        }
         return;
       }
 
@@ -304,14 +356,32 @@ export default function UserManagement() {
       console.log("Success response:", data);
 
       if (data.success) {
-        Alert.alert("Success", "User deleted successfully!");
+        const successMsg = "User deleted successfully!";
+        if (Platform.OS === 'web') {
+          window.alert(`✅ Success\n\n${successMsg}`);
+        } else {
+          Alert.alert("✅ Success", successMsg);
+        }
         fetchUsers(); // Refresh list
       } else {
-        Alert.alert("Error", data.message || "Failed to delete user");
+        const errorMsg = data.message || "Failed to delete user";
+        if (Platform.OS === 'web') {
+          window.alert(`❌ Error\n\n${errorMsg}`);
+        } else {
+          Alert.alert("❌ Error", errorMsg);
+        }
       }
     } catch (error: any) {
-      console.error("Network error:", error);
-      Alert.alert("Network Error", `Could not connect: ${error.message}`);
+      console.error("=== DELETE ERROR ===");
+      console.error("Error:", error);
+      console.error("Error message:", error.message);
+      
+      const errorMsg = `Could not connect: ${error.message}`;
+      if (Platform.OS === 'web') {
+        window.alert(`❌ Network Error\n\n${errorMsg}`);
+      } else {
+        Alert.alert("❌ Network Error", errorMsg);
+      }
     }
   };
 

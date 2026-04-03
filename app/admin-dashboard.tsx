@@ -3,7 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
-import { Animated, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Animated, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { API_ENDPOINTS } from "../config/api";
 
 export default function AdminDashboard() {
@@ -166,6 +166,31 @@ export default function AdminDashboard() {
         >
           <Ionicons name="book-outline" size={24} color="#fff" />
           <Text style={styles.sidebarItemText}>Item Ledger</Text>
+        </TouchableOpacity>
+
+        {/* Logout Button */}
+        <TouchableOpacity 
+          style={[styles.sidebarItem, styles.logoutItem]}
+          onPress={() => {
+            toggleSidebar();
+            if (Platform.OS === 'web') {
+              if (window.confirm("Are you sure you want to logout?")) {
+                router.replace("/");
+              }
+            } else {
+              Alert.alert(
+                "Logout",
+                "Are you sure you want to logout?",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Logout", style: "destructive", onPress: () => router.replace("/") }
+                ]
+              );
+            }
+          }}
+        >
+          <Ionicons name="log-out-outline" size={24} color="#fff" />
+          <Text style={styles.sidebarItemText}>Logout</Text>
         </TouchableOpacity>
       </Animated.View>
 
@@ -387,6 +412,12 @@ const styles = StyleSheet.create({
     color: "#fff",
     marginLeft: 16,
     fontWeight: "500",
+  },
+  logoutItem: {
+    marginTop: 20,
+    borderTopWidth: 2,
+    borderTopColor: "rgba(255, 255, 255, 0.3)",
+    backgroundColor: "rgba(220, 53, 69, 0.2)",
   },
   overlay: {
     position: "absolute",
